@@ -13,11 +13,18 @@
 #include "DescriptorSetHandle.h"
 #include "PipelineHandle.h"
 #include "PushConstants.h"
+#include "data.h"
+#include "ubo.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
 namespace vkengine {
+    class Model;
+    namespace object {
+        class Camera2;
+    }
+
     namespace gui {
 
         struct PushConstBlock
@@ -69,6 +76,16 @@ namespace vkengine {
             float updateTimer{ 0.0f };
 
         };
+        
+        void drawLightControls(LightSettings& light);
+        void drawRenderOptionControls(OptionsUBO& options);
+        void drawCullingControls(cBool& cullingEnabled, const CullingStats& stats);
+        void drawModelListControls(std::vector<Model>& models);
+
+        void drawCameraWindow(object::Camera2& camera);
+        void drawHDRWindow(SkyOptionsUBO& sky);
+        void drawPostProcessingWindow(PostProcessingOptionsUBO& post);
+        void drawSSAOWindow(SSAOParamsUBO& ssao);
 } // namespace gui
 } // namespace vkengine
 

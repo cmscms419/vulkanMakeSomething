@@ -11,7 +11,10 @@ namespace vkengine
         DemoApplication(cString root_path);
         ~DemoApplication();
 
-        virtual void update() override;
+    protected:
+        void updateCameraInput(cFloat deltaTime) override {}
+        void onUpdate(cFloat deltaTime) override;
+
     private:
         cFloat findYGround(const cVec3& position);
         void resolveWallCollisions(cVec3& position);

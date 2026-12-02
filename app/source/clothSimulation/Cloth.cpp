@@ -46,9 +46,23 @@ namespace vkengine
         return material;
     }
 
+    // 천 데모는 조명 창이 없다. 예전에는 SceneDataUBO 의 기본값을 그대로 썼다
+    // (방향 (-1, -1, -1), 색 (1, 1, 1)). 같은 빛이 되도록 LightSettings 로 옮겨 둔다.
+    //   elevation = asin(-1/sqrt(3)) = -35.264 도,  azimuth = atan2(-1, -1) = -135 도
+    static LightSettings makeClothLight()
+    {
+        LightSettings light{};
+        light.color = cVec3(1.0f);
+        light.intensity = 1.0f;
+        light.elevation = -35.2644f;
+        light.azimuth = -135.0f;
+        return light;
+    }
+
     Cloth::Cloth(cString root_path)
         : Application(root_path), clothData(*this->cxt, this->shaderManager)
     {
+        this->light = makeClothLight();
         this->initCamera();
         this->initCloth();
     }
@@ -56,6 +70,7 @@ namespace vkengine
     Cloth::Cloth(const ApplicationConfig& config, cString root_path)
         : Application(config, root_path), clothData(*this->cxt, this->shaderManager)
     {
+        this->light = makeClothLight();
         this->initCamera();
         this->initCloth();
     }
@@ -291,170 +306,56 @@ namespace vkengine
                            this->readbackNanCount);
     }
 
-    // -----------------------------------------------------------------
-    // Application::run() 과 같은 내용이고, 천 compute 기록 한 줄만 다르다.
-    // RenderGraph 는 Image2D 만 리소스로 받으므로 천 버퍼를 패스로 등록할 수 없다.
-    // 그래서 renderer.render() (= renderGraph.execute()) 앞에 직접 기록한다.
-    // -----------------------------------------------------------------
-    void Cloth::run()
+    void Cloth::updateCameraInput(cFloat deltaTime)
     {
-        _VK_CHECK_RESULT_(vkWaitForFences(this->cxt->getDevice()->logicaldevice, 1,
-                                          &this->inFlightFences[currentFrame], VK_TRUE, UINT64_MAX));
-        _VK_CHECK_RESULT_(vkResetFences(this->cxt->getDevice()->logicaldevice, 1,
-                                        &this->inFlightFences[currentFrame]));
+        this->updateCameraLook();
+        this->updateCameraMove(deltaTime);
+        camera->update();
+    }
 
-        renderer.update(*camera.get(), currentFrame, (float)glfwGetTime() * 0.5f);
-        renderer.updateBoneData(models, currentFrame);
+    void Cloth::onUpdate(cFloat deltaTime)
+    {
+        // 카메라 행렬이 이번 프레임 값이어야 하므로 updateCameraInput() 뒤에 온다.
+        this->updateGrabInput();
 
-        cMat4 viewProjection = this->camera->getProjectionMatrix() * this->camera->getViewMatrix();
-        renderer.updateViewFrustum(viewProjection);
+        // 돌풍이 켜져 있으면 UBO 의 gravity 가 매 프레임 갱신된다.
+        // recordFrame() 보다 먼저 해야 이번 프레임의 compute 에 반영된다.
+        this->updateWind(deltaTime);
 
-        for (auto& model : models)
+        // 시작 직후 한 번만 결과를 읽어 로그에 남긴다.
+        if (!this->autoReadbackDone && this->frameCounter >= kAutoReadbackFrame)
         {
-            const cMat4& modelMatrix = model.getModelResource().modelMatrix;
-            for (auto& mesh : model.getMeshes())
-            {
-                mesh.updateWorldBounds(modelMatrix);
-            }
-        }
-
-        renderer.performFrustumCulling(models);
-        guiRenderer.update(currentFrame); // 펜스 대기 뒤에 호출해야 한다 (프레임별 GUI 버퍼)
-
-        cUint32_t imageIndex{0};
-        VkResult result = this->swapChain->acquireNextImage(presentSemaphores[currentSemaphore], imageIndex);
-
-        if (result == VK_ERROR_OUT_OF_DATE_KHR || this->framebufferResized)
-        {
-            this->framebufferResized = false;
-            recreateSwapchain();
-            return;
-        }
-        else if ((result != VK_SUCCESS) && (result != VK_SUBOPTIMAL_KHR))
-        {
-            Log::exitToLogger("Could not acquire the next swap chain image!");
-        }
-
-        CommandBufferHandle& cmd = this->commandBuffers[currentFrame];
-
-        vkResetCommandBuffer(cmd.getCommandBuffer(), 0);
-        VkCommandBufferBeginInfo cmdBufferBeginInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-
-        _VK_CHECK_RESULT_(vkBeginCommandBuffer(cmd.getCommandBuffer(), &cmdBufferBeginInfo));
-        {
-            VkViewport viewport{0.0f, 0.0f, (float)this->extent.width, (float)this->extent.height, 0.0f, 1.0f};
-            VkRect2D scissor{0, 0, this->extent.width, this->extent.height};
-
-            // ---- 천 시뮬레이션 (Vertex Block Descent) --------------------
-            // 그래픽 패스보다 먼저. cloth 패스가 이 결과를 정점 버퍼로 읽는다.
-            // 잡기 입력을 함께 넘긴다. 클릭한 뒤 처음 기록되는 step() 이 구 안의 정점을 잡는다.
-            // 일시정지 중에는 기록하지 않으므로 grabCapturePending 이 남아 있다가
-            // 재생을 누르면 (버튼을 아직 누르고 있다면) 그때 잡는다.
-            if (!this->simulationPaused)
-            {
-                this->clothData.step(cmd.getCommandBuffer(), this->makeGrabInfo());
-                this->grabCapturePending = false;
-            }
-
-            this->renderer.render(cmd.getCommandBuffer(), currentFrame, imageIndex,
-                                  this->models, viewport, scissor);
-
-            this->guiRenderer.draw(cmd.getCommandBuffer(), currentFrame,
-                                   this->swapChain->getSwapChainImageView(imageIndex), viewport);
-
-            this->swapChain->transitionTo(cmd.getCommandBuffer(), imageIndex);
-        }
-        _VK_CHECK_RESULT_(vkEndCommandBuffer(cmd.getCommandBuffer()));
-
-        VkPipelineStageFlags waitStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-
-        VkSubmitInfo submitInfo{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-        submitInfo.pCommandBuffers = &cmd.getCommandBuffer();
-        submitInfo.commandBufferCount = 1;
-        submitInfo.pWaitDstStageMask = &waitStageMask;
-        submitInfo.pWaitSemaphores = &this->presentSemaphores[currentSemaphore];
-        submitInfo.waitSemaphoreCount = 1;
-        submitInfo.pSignalSemaphores = &this->renderSemaphores[currentSemaphore];
-        submitInfo.signalSemaphoreCount = 1;
-        _VK_CHECK_RESULT_(vkQueueSubmit(cmd.getQueue(), 1, &submitInfo, this->inFlightFences[currentFrame]));
-
-        VkPresentInfoKHR presentInfo{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-        presentInfo.waitSemaphoreCount = 1;
-        presentInfo.pWaitSemaphores = &this->renderSemaphores[currentSemaphore];
-        presentInfo.swapchainCount = 1;
-        presentInfo.pSwapchains = &this->swapChain->getSwapChain();
-        presentInfo.pImageIndices = &imageIndex;
-        VkResult presentResult = vkQueuePresentKHR(this->cxt->getGraphicsQueue(), &presentInfo);
-
-        if (presentResult == VK_ERROR_OUT_OF_DATE_KHR || presentResult == VK_SUBOPTIMAL_KHR)
-        {
-            this->framebufferResized = false;
-            recreateSwapchain();
-        }
-        else if (presentResult != VK_SUCCESS)
-        {
-            Log::exitToLogger("Failed to present swapchain image!");
+            this->readbackCloth();
+            this->autoReadbackDone = true;
         }
     }
 
-    void Cloth::update()
+    void Cloth::recordFrame(VkCommandBuffer cmd, cUint32_t imageIndex)
     {
-        auto lastTime = std::chrono::high_resolution_clock::now();
-        cFloat deltaTime = 0.016f;
-
-        while (!window->shouldClose())
+        // ---- 천 시뮬레이션 (Vertex Block Descent) --------------------
+        // 그래픽 패스보다 먼저. cloth 패스가 이 결과를 정점 버퍼로 읽는다.
+        // 잡기 입력을 함께 넘긴다. 클릭한 뒤 처음 기록되는 step() 이 구 안의 정점을 잡는다.
+        // 일시정지 중에는 기록하지 않으므로 grabCapturePending 이 남아 있다가
+        // 재생을 누르면 (버튼을 아직 누르고 있다면) 그때 잡는다.
+        if (!this->simulationPaused)
         {
-            window->getMouseState().mouseDelta = cVec3(0.0f);
-            window->pollEvents();
-
-            auto currentTime = std::chrono::high_resolution_clock::now();
-            deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
-            lastTime = currentTime;
-
-            deltaTime = std::min(deltaTime, 0.033f);
-
-            this->updateGui();
-
-            this->updateCameraLook();
-            this->updateCameraMove(deltaTime);
-            camera->update();
-
-            this->updateGrabInput();
-
-            this->renderer.getSceneDataUBO().projection = this->camera->getProjectionMatrix();
-            this->renderer.getSceneDataUBO().view = this->camera->getViewMatrix();
-            this->renderer.getSceneDataUBO().cameraPos = camera->getPos();
-
-            for (auto& model : models)
-            {
-                if (model.hasAnimations())
-                {
-                    model.updateAnimation(deltaTime);
-                }
-            }
-
-            this->updateLightSpaceMatrix();
-
-            // 돌풍이 켜져 있으면 UBO 의 gravity 가 매 프레임 갱신된다.
-            // run() 보다 먼저 해야 이번 프레임의 compute 에 반영된다.
-            this->updateWind(deltaTime);
-
-            // 천 compute 는 run() 안에서 프레임 커맨드 버퍼에 기록한다.
-            this->run();
-
-            this->currentFrame = (currentFrame + 1) % kMaxFramesInFlight;
-            this->currentSemaphore = (this->currentSemaphore + 1) % this->swapChain->getSwapChainImageCount();
-
-            this->frameCounter++;
-
-            if (!this->autoReadbackDone && this->frameCounter >= kAutoReadbackFrame)
-            {
-                this->readbackCloth();
-                this->autoReadbackDone = true;
-            }
+            this->clothData.step(cmd, this->makeGrabInfo());
+            this->grabCapturePending = false;
         }
 
-        this->cxt->waitIdle();
+        Application::recordFrame(cmd, imageIndex);
+    }
+
+    void Cloth::expandShadowBounds(cVec3& minBounds, cVec3& maxBounds) const
+    {
+        const ClothSimulation::Info& clothInfo = this->cloth.getInfo();
+        const cVec3 clothMin = clothInfo.origin
+            + cVec3(0.0f, -clothInfo.spacing * static_cast<cFloat>(clothInfo.gridY - 1u), -clothInfo.spacing);
+        const cVec3 clothMax = clothInfo.origin
+            + cVec3(clothInfo.spacing * static_cast<cFloat>(clothInfo.gridX - 1u), 0.0f, clothInfo.spacing);
+
+        minBounds = glm::min(minBounds, glm::min(clothMin, clothMax));
+        maxBounds = glm::max(maxBounds, glm::max(clothMin, clothMax));
     }
 
     void Cloth::updateGrabInput()
@@ -595,103 +496,16 @@ namespace vkengine
         }
     }
 
-    void Cloth::updateLightSpaceMatrix()
-    {
-        if (models.empty())
-        {
-            return;
-        }
-
-        cMat4 lightView = glm::lookAt(cVec3(0.0f),
-                                      -renderer.getSceneDataUBO().directionalLightDir,
-                                      cVec3(0.0f, 0.0f, 1.0f));
-
-        cVec3 firstMin = cVec3(models[0].getModelResource().modelMatrix * cVec4(models[0].getBoundingBoxMin(), 1.0f));
-        cVec3 firstMax = cVec3(models[0].getModelResource().modelMatrix * cVec4(models[0].getBoundingBoxMax(), 1.0f));
-
-        cVec3 min_ = glm::min(firstMin, firstMax);
-        cVec3 max_ = glm::max(firstMin, firstMax);
-
-        for (cUint32_t i = 1; i < static_cast<cUint32_t>(models.size()); i++)
-        {
-            cVec3 modelMin = cVec3(models[i].getModelResource().modelMatrix * cVec4(models[i].getBoundingBoxMin(), 1.0f));
-            cVec3 modelMax = cVec3(models[i].getModelResource().modelMatrix * cVec4(models[i].getBoundingBoxMax(), 1.0f));
-
-            min_ = glm::min(min_, glm::min(modelMin, modelMax));
-            max_ = glm::max(max_, glm::max(modelMin, modelMax));
-        }
-
-        // 천도 그림자 범위에 들어가야 한다 (천은 아직 그림자 패스에 들어가지 않는다).
-        const ClothSimulation::Info& clothInfo = this->cloth.getInfo();
-        const cVec3 clothMin = clothInfo.origin
-            + cVec3(0.0f, -clothInfo.spacing * static_cast<cFloat>(clothInfo.gridY - 1u), -clothInfo.spacing);
-        const cVec3 clothMax = clothInfo.origin
-            + cVec3(clothInfo.spacing * static_cast<cFloat>(clothInfo.gridX - 1u), 0.0f, clothInfo.spacing);
-
-        min_ = glm::min(min_, glm::min(clothMin, clothMax));
-        max_ = glm::max(max_, glm::max(clothMin, clothMax));
-
-        cVec3 corners[] = {
-            cVec3(min_.x, min_.y, min_.z),
-            cVec3(min_.x, max_.y, min_.z),
-            cVec3(min_.x, min_.y, max_.z),
-            cVec3(min_.x, max_.y, max_.z),
-            cVec3(max_.x, min_.y, min_.z),
-            cVec3(max_.x, max_.y, min_.z),
-            cVec3(max_.x, min_.y, max_.z),
-            cVec3(max_.x, max_.y, max_.z),
-        };
-
-        cVec3 vmin(std::numeric_limits<float>::max());
-        cVec3 vmax(std::numeric_limits<float>::lowest());
-
-        for (cSize i = 0; i != 8; i++)
-        {
-            auto temp = cVec3(lightView * cVec4(corners[i], 1.0f));
-            vmin = glm::min(vmin, temp);
-            vmax = glm::max(vmax, temp);
-        }
-
-        min_ = vmin;
-        max_ = vmax;
-
-        cMat4 lightProjection = glm::orthoLH_ZO(min_.x, max_.x, min_.y, max_.y, max_.z, min_.z); // 마지막 Max, Min 순서 주의
-        renderer.getSceneDataUBO().lightSpaceMatrix = lightProjection * lightView;
-    }
-
     // -----------------------------------------------------------------
     // GUI
     //
-    // Application::updateGui() 는 마지막에 ImGui::Render() 를 호출하므로
-    // 그것을 그대로 부르고 창을 더 띄울 수 없다. 같은 순서를 여기서 다시 구성한다.
+    // 씬 창(조명/컬링/모델 목록)은 띄우지 않는다. 천 창과 렌더 설정 창만 쓴다.
+    // NewFrame() / Render() 는 Application::updateGui() 가 한다.
     // -----------------------------------------------------------------
-    void Cloth::updateGui()
+    void Cloth::onGui()
     {
-        ImGuiIO& io = ImGui::GetIO();
-        io.DisplaySize = ImVec2(float(extent.width), float(extent.height));
-
-        platform::MouseState& mouseState = this->window->getMouseState();
-        io.MousePos = ImVec2(mouseState.position.x, mouseState.position.y);
-        io.MouseDown[0] = mouseState.buttons.left;
-        io.MouseDown[1] = mouseState.buttons.right;
-        io.MouseDown[2] = mouseState.buttons.middle;
-
-        // 휠을 ImGui 로 넘긴다. 넘기지 않으면 내용이 창보다 긴 패널을
-        // 스크롤바를 직접 끄는 것 말고는 움직일 수 없다.
-        // 카메라 줌은 handleScroll() 이 따로 하므로 그대로 같이 동작한다.
-        io.MouseWheel = mouseState.scrollDelta;
-        mouseState.scrollDelta = 0.0f;
-
-        ImGui::NewFrame();
-
         this->renderClothControlGUI();
-
-        this->renderCameraControlWindow();
-        this->renderHDRControlWindow();
-        this->renderPostProcessingControlWindow();
-        this->renderSSAOControlWindow();
-
-        ImGui::Render();
+        this->drawRenderSettingsWindows();
     }
 
     void Cloth::renderClothControlGUI()

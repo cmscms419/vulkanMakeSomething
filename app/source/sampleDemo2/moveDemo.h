@@ -22,13 +22,13 @@ namespace vkengine
         DemoApplication(const ApplicationConfig& config, cString root_path);
         ~DemoApplication();
 
-        virtual void update() override;
+    protected:
+        void updateCameraInput(cFloat deltaTime) override;
 
     private:
         void initCamera();                      // 시작 위치 / near·far 구성
         void updateCameraLook();                 // 마우스 회전 처리
         void updateCameraMove(cFloat deltaTime); // 키보드 이동 처리
-        void updateLightSpaceMatrix();           // 그림자용 lightSpaceMatrix 갱신
     };
 }
 

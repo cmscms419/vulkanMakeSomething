@@ -36,13 +36,12 @@ namespace vkengine
         Cloth(const ApplicationConfig& config, cString root_path);
         ~Cloth();
 
-        virtual void update() override;
-        virtual void updateGui() override;
-
-        // Application::run() 과 같지만, 프레임 커맨드 버퍼의 맨 앞에
-        // 천 compute 를 기록한다. RenderGraph 는 이미지 리소스만 알고 버퍼는
-        // 모르므로 패스로 등록할 수 없고, renderGraph.execute() 앞에 직접 넣는다.
-        virtual void run() override;
+    protected:
+        void updateCameraInput(cFloat deltaTime) override;
+        void onUpdate(cFloat deltaTime) override;
+        void onGui() override;
+        void recordFrame(VkCommandBuffer cmd, cUint32_t imageIndex) override;
+        void expandShadowBounds(cVec3& minBounds, cVec3& maxBounds) const override;
 
     private:
         void initCamera();
@@ -50,7 +49,6 @@ namespace vkengine
 
         void updateCameraLook();
         void updateCameraMove(cFloat deltaTime);
-        void updateLightSpaceMatrix();
 
         // 왼쪽 버튼으로 천 잡기 — 입력 단계.
         // 누른 순간 / 누르고 있는 동안 / 뗀 순간을 구분하고, 매 프레임 마우스 레이를 만든다.

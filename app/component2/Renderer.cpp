@@ -37,14 +37,23 @@ namespace vkengine
     void Renderer::cleanup()
     {
     }
-    void Renderer::update(object::Camera2 &camera, cUint32_t currentFrame, double time)
+    void Renderer::update(cUint32_t frameIndex, const FrameSceneData &scene, const std::vector<Model> &models)
     {
-        this->sceneDataUniform[currentFrame].updateData();
-        this->optionsUniform[currentFrame].updateData();
-        this->skyOptionsUniform[currentFrame].updateData();
-        this->postOptionsUniform[currentFrame].updateData();
-        this->ssaoParamsUniform[currentFrame].updateData();
+        this->sceneDataUBO.view = scene.view;
+        this->sceneDataUBO.projection = scene.projection;
+        this->sceneDataUBO.cameraPos = scene.cameraPos;
+        this->sceneDataUBO.directionalLightDir = scene.lightDir;
+        this->sceneDataUBO.directionalLightColor = scene.lightColor;
+        this->sceneDataUBO.lightSpaceMatrix = scene.lightSpaceMatrix;
 
+        this->updateBoneData(models);
+
+        this->sceneDataUniform[frameIndex].updateData();
+        this->optionsUniform[frameIndex].updateData();
+        this->skyOptionsUniform[frameIndex].updateData();
+        this->postOptionsUniform[frameIndex].updateData();
+        this->ssaoParamsUniform[frameIndex].updateData();
+        this->boneDataUniform[frameIndex].updateData();
     }
     void Renderer::render(VkCommandBuffer cmd, cUint32_t currentFrame, cUint32_t imageIndex, std::vector<Model> &models, VkViewport viewport, VkRect2D scissor)
     {
@@ -1081,6 +1090,35 @@ namespace vkengine
         return attachment;
     }
 
+    void Renderer::cullModels(std::vector<Model> &models, const cMat4 &viewProjection)
+    {
+        this->cullingStats = CullingStats{};
+
+        if (this->frustumCullingEnabled)
+        {
+            this->viewFrustum.extractFromViewProjection(viewProjection);
+        }
+
+        for (auto &model : models)
+        {
+            for (auto &mesh : model.getMeshes())
+            {
+                const cBool isVisible = !this->frustumCullingEnabled || this->viewFrustum.intersects(mesh.worldBounds);
+                mesh.isCulled = !isVisible;
+
+                this->cullingStats.totalMeshes++;
+                if (isVisible)
+                {
+                    this->cullingStats.renderedMeshes++;
+                }
+                else
+                {
+                    this->cullingStats.culledMeshes++;
+                }
+            }
+        }
+    }
+
     const CullingStats &Renderer::getCullingStats() const
     {
         return this->cullingStats;
@@ -1091,57 +1129,12 @@ namespace vkengine
         return this->frustumCullingEnabled;
     }
 
-    void Renderer::performFrustumCulling(std::vector<Model> &models)
-    {
-        cullingStats.totalMeshes = 0;
-        cullingStats.culledMeshes = 0;
-        cullingStats.renderedMeshes = 0;
-
-        if (!frustumCullingEnabled)
-        {
-            for (auto &model : models)
-            {
-                for (auto &mesh : model.getMeshes())
-                {
-                    mesh.isCulled = false;
-                    cullingStats.totalMeshes++;
-                    cullingStats.renderedMeshes++;
-                }
-            }
-            return;
-        }
-
-        for (auto &model : models)
-        {
-            for (auto &mesh : model.getMeshes())
-            {
-                cullingStats.totalMeshes++;
-
-                bool isVisible = viewFrustum.intersects(mesh.worldBounds);
-                mesh.isCulled = !isVisible;
-
-                if (isVisible)
-                    cullingStats.renderedMeshes++;
-                else
-                    cullingStats.culledMeshes++;
-            }
-        }
-    }
-
-    void Renderer::setFrustumCullingEnabled(bool enabled)
+    void Renderer::setFrustumCullingEnabled(cBool enabled)
     {
         this->frustumCullingEnabled = enabled;
     }
 
-    void Renderer::updateViewFrustum(const cMat4 &viewProjection)
-    {
-        if (this->frustumCullingEnabled)
-        {
-            this->viewFrustum.extractFromViewProjection(viewProjection);
-        }
-    }
-
-    void Renderer::updateBoneData(const std::vector<Model> &models, uint32_t currentFrame)
+    void Renderer::updateBoneData(const std::vector<Model> &models)
     {
         // Reset bone data
         boneDataUBO.animationData.x = 0.0f;
@@ -1182,8 +1175,5 @@ namespace vkengine
             Log::printToLogger("hasAnimation changed to: %d", hasAnyAnimation);
             lastHasAnimation = hasAnyAnimation;
         }
-
-        // Update the GPU buffer using the consolidated map structure
-        boneDataUniform[currentFrame].updateData();
     }
 }

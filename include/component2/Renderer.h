@@ -4,7 +4,6 @@
 #include "data.h"
 #include "ubo.h"
 
-#include "Camera2.h"
 #include "DescriptorSetHandle.h"
 #include "Context.h"
 #include "Image2D.h"
@@ -24,16 +23,7 @@
 namespace vkengine
 {
 
-    // 천 데이터 관리 (include/component2/DataManagement.h).
-    // 천 패스는 정점/인덱스 버퍼만 빌려 쓰므로 전방 선언으로 충분하다.
     class ClothDataManagement;
-
-    struct CullingStats
-    {
-        cUint32_t totalMeshes = 0;
-        cUint32_t culledMeshes = 0;
-        cUint32_t renderedMeshes = 0;
-    };
 
     struct InstanceConfig
     {
@@ -56,7 +46,7 @@ namespace vkengine
         ~Renderer();
         void cleanup();
 
-        void update(object::Camera2 &camera, uint32_t currentFrame, double time);
+        void update(cUint32_t frameIndex, const FrameSceneData &scene, const std::vector<Model> &models);
         void render(
             VkCommandBuffer cmd,
             uint32_t currentFrame,
@@ -75,32 +65,14 @@ namespace vkengine
             cUint32_t swapChainWidth,
             cUint32_t swapChainHeight);
 
-        // 천 패스에서 그릴 대상을 넘겨준다.
-        // Application 생성자가 렌더 그래프를 먼저 만들고 데모가 그 뒤에 천을 만들기 때문에,
-        // 그래프가 compile 되는 시점에는 nullptr 인 것이 정상이다 — 패스 함수가 널 검사를 한다.
         void setClothData(ClothDataManagement *clothData);
-
-        // 천 머티리얼을 바꾼다. 언제 불러도 된다 (ImGui 슬라이더 드래그 중에도).
-        // CPU 사본만 바꾸고, 실제 GPU 반영은 다음 render() 의 커맨드 버퍼 맨 앞에서
-        // vkCmdUpdateBuffer + 배리어로 한다 (flushClothMaterial). CPU 는 기다리지 않는다.
-        // 텍스처 인덱스는 TextureTable 의 전역 번호여야 한다 (-1 = 텍스처 없음).
         void setClothMaterial(const MaterialData &material);
         const MaterialData &getClothMaterial() const { return this->clothMaterial; }
 
-        // View frustum culling
-        // 컬링 통계 정보 반환 (전체, 컬링된, 렌더링된 메시 수)
-        const CullingStats& getCullingStats() const;
-        // 프러스텀 컬링 활성화 상태 반환
+        void cullModels(std::vector<Model> &models, const cMat4 &viewProjection);
+        const CullingStats &getCullingStats() const;
         cBool isFrustumCullingEnabled() const;
-        // 뷰 프러스텀 기반 메시 컬링 수행 - 보이지 않는 메시는 isCulled 플래그 설정
-        void performFrustumCulling(std::vector<Model>& models);
-        // 프러스텀 컬링 활성화/비활성화 설정
-        void setFrustumCullingEnabled(bool enabled);
-        // 뷰 프로젝션 행렬로부터 프러스텀 평면 추출 및 업데이트
-        void updateViewFrustum(const cMat4& viewProjection);
-        
-        // 본 데이터 업데이트 - 애니메이션 모델의 본 트랜스폼 계산 및 유니폼 버퍼에 업데이트
-        void updateBoneData(const std::vector<Model>& models, uint32_t currentFrame);
+        void setFrustumCullingEnabled(cBool enabled);
 
         // 디버그 라인(AABB 와이어프레임 등) - 매 프레임 그리고 싶은 라인을 addDebug*로 쌓은 뒤 render()를 호출하면
         // debugLine 패스에서 한 번에 그려지고, 다음 clearDebugLines() 전까지는 그대로 유지됨
@@ -111,11 +83,6 @@ namespace vkengine
         void createInstanceBuffers(cUint32_t maxInstanceCount, cUint32_t modelIndex);
         void updateInstance(cUint32_t instanceCount);
 
-        // UBO getter 함수들 - 각 유니폼 버퍼 오브젝트의 현재 데이터 반환
-        SceneDataUBO &getSceneDataUBO()
-        {
-            return this->sceneDataUBO;
-        }
         SkyOptionsUBO &getSkyOptionsUBO()
         {
             return this->skyOptionsUBO;
@@ -123,10 +90,6 @@ namespace vkengine
         OptionsUBO &getOptionsUBO()
         {
             return this->optionsUBO;
-        }
-        BoneDataUBO &getBoneDataUBO()
-        {
-            return this->boneDataUBO;
         }
         PostProcessingOptionsUBO &getPostProcessingOptionsUBO()
         {
@@ -158,14 +121,13 @@ namespace vkengine
         std::unordered_map<cString, PipelineHandle> pipelines;
 
         // Resources
-        // 랜더 타겟, 텍스처, 샘플러, 스카이박스 IBL 텍스처
         std::vector<Model> *currentModels;
         VkViewport currentViewport;
         VkRect2D currentScissor;
         BaseBuffer2 materialStorageBuffer;
         std::vector<BaseBuffer2> sphereinstanceBuffers; // Sphere 인스턴스 데이터용 버퍼
         InstanceConfig instanceConfig;
-        DrawModelResource instanceData;      // 인스턴스 데이터 구조체
+        DrawModelResource instanceData; // 인스턴스 데이터 구조체
 
         TextureTable table;
         DescriptorSetHandle materialDescriptorSet;
@@ -220,6 +182,9 @@ namespace vkengine
 
         // clothMaterialDirty 일 때 머티리얼 버퍼의 천 칸을 커맨드 버퍼 안에서 갱신한다.
         void flushClothMaterial(VkCommandBuffer cmd);
+
+        // 애니메이션 모델의 본 행렬을 boneDataUBO 에 옮긴다 (업로드는 update() 가 한다).
+        void updateBoneData(const std::vector<Model> &models);
 
         ViewFrustum viewFrustum{};
         cBool frustumCullingEnabled{true};

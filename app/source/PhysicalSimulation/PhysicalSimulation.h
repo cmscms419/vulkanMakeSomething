@@ -15,12 +15,14 @@ namespace vkengine
         PhysicalSimulation(const ApplicationConfig &config, cString root_path);
         ~PhysicalSimulation();
 
-        virtual void update() override;
-        virtual void run() override;
-        virtual void updateGui();
+    protected:
+        void onUpdate(cFloat deltaTime) override;
+        void onGui() override;
+        void recordFrame(VkCommandBuffer cmd, cUint32_t imageIndex) override;
 
     private:
         void initializePhysics();
+        void initializeCamera();
         void createInstanceBuffers(cUint32_t maxInstanceCount, cUint32_t modelIndex);
         void updateInstanceData(cUint32_t currentInstanceCount);
 

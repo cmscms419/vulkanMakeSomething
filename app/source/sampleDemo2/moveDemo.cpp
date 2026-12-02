@@ -62,53 +62,11 @@ namespace vkengine
     {
     }
 
-    void DemoApplication::update()
+    void DemoApplication::updateCameraInput(cFloat deltaTime)
     {
-        auto lastTime = std::chrono::high_resolution_clock::now();
-        float deltaTime = 0.016f; // Default to ~60 FPS
-
-        while (!window->shouldClose())
-        {
-            window->getMouseState().mouseDelta = cVec3(0.0f);
-            window->pollEvents();
-
-            // NEW: Calculate delta time for smooth animation
-            auto currentTime = std::chrono::high_resolution_clock::now();
-            deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
-            lastTime = currentTime;
-
-            // Clamp delta time to prevent large jumps (e.g., when debugging)
-            deltaTime = std::min(deltaTime, 0.033f); // Max 33ms (30 FPS minimum)
-
-            updateGui();
-
-            // ---- free camera ----
-            this->updateCameraLook();
-            this->updateCameraMove(deltaTime);
-            camera->update();
-
-            this->renderer.getSceneDataUBO().projection = this->camera->getProjectionMatrix();
-            this->renderer.getSceneDataUBO().view = this->camera->getViewMatrix();
-            this->renderer.getSceneDataUBO().cameraPos = camera->getPos();
-
-            for (auto &model : models)
-            {
-                if (model.hasAnimations())
-                {
-                    model.updateAnimation(deltaTime);
-                }
-            }
-
-            this->updateLightSpaceMatrix();
-
-            this->run();
-
-            this->currentFrame = (currentFrame + 1) % kMaxFramesInFlight;
-            this->currentSemaphore = (this->currentSemaphore + 1) % this->swapChain->getSwapChainImageCount();
-
-            this->frameCounter++;
-        }
-        this->cxt->waitIdle();
+        this->updateCameraLook();
+        this->updateCameraMove(deltaTime);
+        camera->update();
     }
 
     void DemoApplication::updateCameraLook()
@@ -154,63 +112,5 @@ namespace vkengine
             camera->moveUp(deltaTime);
         if (keys.m_keyPressed[GLFW_KEY_Q])
             camera->moveUp(-deltaTime);  
-    }
-
-    void DemoApplication::updateLightSpaceMatrix()
-    {
-        if (models.empty())
-            return;
-
-        cMat4 lightView = glm::lookAt(cVec3(0.0f), -renderer.getSceneDataUBO().directionalLightDir, cVec3(0.0f, 0.0f, 1.0f));
-
-        // Transform the first model's bounding box to find the initial light bounding box
-        // 초기 빛 경계 상자를 찾기 위해 첫 번째 모델의 경계 상자를 변환합니다.
-        cVec3 firstMin = cVec3(models[0].getModelResource().modelMatrix * cVec4(models[0].getBoundingBoxMin(), 1.0f));
-        cVec3 firstMax = cVec3(models[0].getModelResource().modelMatrix * cVec4(models[0].getBoundingBoxMax(), 1.0f));
-
-        // Ensure min is actually smaller than max for each component
-        // 각 구성 요소에 대해 최소값이 실제로 최대값보다 작은지 확인합니다.
-        cVec3 min_ = glm::min(firstMin, firstMax);
-        cVec3 max_ = glm::max(firstMin, firstMax);
-
-        // Iterate through all models to find the combined bounding box
-        // 모든 모델을 반복하여 결합된 경계 상자를 찾습니다.
-        for (uint32_t i = 1; i < models.size(); i++)
-        {
-            cVec3 modelMin = cVec3(models[i].getModelResource().modelMatrix * cVec4(models[i].getBoundingBoxMin(), 1.0f));
-            cVec3 modelMax = cVec3(models[i].getModelResource().modelMatrix * cVec4(models[i].getBoundingBoxMax(), 1.0f));
-
-            cVec3 transformedMin = glm::min(modelMin, modelMax);
-            cVec3 transformedMax = glm::max(modelMin, modelMax);
-
-            min_ = glm::min(min_, transformedMin);
-            max_ = glm::max(max_, transformedMax);
-        }
-
-        cVec3 corners[] = {
-            cVec3(min_.x, min_.y, min_.z),
-            cVec3(min_.x, max_.y, min_.z),
-            cVec3(min_.x, min_.y, max_.z),
-            cVec3(min_.x, max_.y, max_.z),
-            cVec3(max_.x, min_.y, min_.z),
-            cVec3(max_.x, max_.y, min_.z),
-            cVec3(max_.x, min_.y, max_.z),
-            cVec3(max_.x, max_.y, max_.z),
-        };
-        cVec3 vmin(std::numeric_limits<float>::max());
-        cVec3 vmax(std::numeric_limits<float>::lowest());
-        for (size_t i = 0; i != 8; i++)
-        {
-            auto temp = cVec3(lightView * cVec4(corners[i], 1.0f));
-            vmin = glm::min(vmin, temp);
-            vmax = glm::max(vmax, temp);
-        }
-        min_ = vmin;
-        max_ = vmax;
-        cMat4 lightProjection = glm::orthoLH_ZO(min_.x, max_.x, min_.y, max_.y, max_.z, min_.z); // 마지막 Max, Min 순서 주의
-        renderer.getSceneDataUBO().lightSpaceMatrix = lightProjection * lightView;
-
-        // Modifed "Vulkan 3D Graphics Rendering Cookbook - 2nd Edition Build Status"
-        // https://github.com/PacktPublishing/3D-Graphics-Rendering-Cookbook-Second-Edition
     }
 }
