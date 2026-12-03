@@ -17,7 +17,7 @@ echo frag compile start
 
 for %%f in (*.frag) do (
     echo compiling: %%f
-    %GLSLANG_VALIDATOR% -e main -gFS -V -o frag%%~nf.spv %%f
+    %GLSLANG_VALIDATOR% -e main -gVS -V -o frag%%~nf.spv %%f
 )
 
 echo.
@@ -28,7 +28,10 @@ echo comp compile start
 
 for %%f in (*.comp) do (
     echo compiling: %%f
-    %GLSLANG_VALIDATOR% -V -g -Od -gCS %%f -o comp%%~nf.spv
+    %GLSLANG_VALIDATOR% -e main -gVS -V -o comp%%~nf.spv %%f
 )
+
+echo.
+echo comp compile complete
 
 pause
