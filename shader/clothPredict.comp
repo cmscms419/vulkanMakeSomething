@@ -26,10 +26,6 @@ void main() {
     clothVertex vertex = vertices[vertexIndex];
 
     // ---- 마우스 구의 깊이 찾기 (클릭한 프레임만) ----------------------------
-    // 자기 정점의 위치만 읽으므로 다른 스레드의 쓰기와 경쟁하지 않는다.
-    // vertex.position 은 지난 프레임의 결과 = 클릭할 때 화면에 보이던 천이다.
-    // 고정된 정점도 후보다 — 화면에 보이는 천의 일부이기 때문이다.
-    // 결과는 clothSolve 가 읽는다. predict 와 첫 solve 사이에는 이미 배리어가 있다.
     if (pushConstants.isCaptureFrame != 0u) {
         vec3 toVertex = vertex.position - pushConstants.rayOrigin;
         float along = dot(toVertex, pushConstants.rayDirection);

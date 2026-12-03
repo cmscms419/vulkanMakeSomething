@@ -7,7 +7,7 @@ layout (local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
 
 layout(push_constant) uniform PushConstants {
     uint  numVertices;
-    float floorY;       // 임시 바닥 높이
+    float floorY;
 } pushConstants;
 
 void main() {

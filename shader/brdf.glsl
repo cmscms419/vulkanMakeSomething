@@ -27,7 +27,7 @@ float D_GGX(float a2, float NoH)
     return a2 / (PI * d * d);
 }
 
-// Schlick-GGX (Geometry Term)
+// Schlick-GGX (Geometry Term) == G_GGX
 float Vis_Schlick(float a2, float NoV, float NoL)
 {
     float k = sqrt(a2) * 0.5;

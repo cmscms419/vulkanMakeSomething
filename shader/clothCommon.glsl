@@ -1,7 +1,7 @@
 struct clothVertex {
 	vec3 position; 		float mass;
 	vec3 prevPosition;	float pinned;
-	vec3 nextPosition;	float grabWeight;	// 마우스 구에 잡힌 정도 (0..1). 클릭한 프레임에 clothSolve 가 정한다
+	vec3 nextPosition;	float grabWeight;
 	vec3 velocity;		float padding2;
 };
 
@@ -35,7 +35,7 @@ layout(std430, set = 0, binding = 4) readonly buffer clothVertexAdjacencySpringB
 	uint adjacencySprings[];
 };
 layout(std430, set = 0, binding = 5) readonly buffer ClothGroupBuffer  {
-	uint groupVertices[];   // 동시 갱신 가능한 그룹별로 정렬된 정점 번호
+	uint groupVertices[];
 };
 
 // ---------------------------------------------------------------------
@@ -55,8 +55,6 @@ layout(std430, set = 0, binding = 6) buffer ClothGrabBuffer {
 	uint grabDepthBits;
 };
 
-// 클릭 순간 평면 dot(p - planeOrigin, planeNormal) = depth 와 지금 레이의 교점 = 구 중심.
-// 레이가 평면과 거의 평행하거나 평면이 레이 뒤에 있으면 false (그 프레임은 당기지 않는다).
 bool makeGrabCenter(vec3 rayOrigin, vec3 rayDirection, vec3 planeOrigin, vec3 planeNormal,
                     float depth, out vec3 outCenter)
 {
@@ -76,8 +74,6 @@ bool makeGrabCenter(vec3 rayOrigin, vec3 rayDirection, vec3 planeOrigin, vec3 pl
 	return true;
 }
 
-// 구 안에서의 무게. 중심에서 1, 경계에서 0 이고 경계에서 기울기도 0 이라
-// 구 가장자리의 정점이 갑자기 힘을 받지 않는다.
 float makeGrabWeight(float distance, float radius)
 {
 	if (radius <= 0.0 || distance >= radius) {
