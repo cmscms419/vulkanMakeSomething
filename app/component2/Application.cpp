@@ -125,7 +125,7 @@ namespace vkengine
         this->renderer.buildRenderGraph(buildRenderGraph);
     }
 
-    void Application::run()
+    void Application::update()
     {
         auto lastTime = std::chrono::high_resolution_clock::now();
 
