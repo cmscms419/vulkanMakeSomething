@@ -2,74 +2,27 @@
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_GOOGLE_include_directive : require
 
-#include "materialCommon.glsl"
-
 // 천 프래그먼트 셰이더 — G-Buffer 에 덧그린다.
 //
 // pbrdeferred 가 G-Buffer 를 채운 뒤에 LOAD 로 이어서 그리므로,
 // 조명/그림자/SSAO 는 lightdeferred 패스가 알아서 해준다.
-// 출력 4장의 의미는 pbrdeferred.frag 와 똑같아야 한다 (deferredShadingCommon.glsl 의 G-Buffer 배치).
+// 출력 4장의 의미는 pbrdeferred.frag 와 똑같아야 한다.
 //
 // 머티리얼은 엔진의 전역 머티리얼 버퍼(set 2)에서 읽는다.
 // Renderer 가 예약한 칸(clothMaterialIndex)을 데모가 setClothMaterial() 로 채운다.
 
-layout(std140, set = 0, binding = 0) uniform SceneDataUBO {
-    mat4 projection;
-    mat4 view;
-    vec3 cameraPos;
-    float padding1;
-    vec3 directionalLightDir;
-    float padding2;
-    vec3 directionalLightColor;
-    float padding3;
-    mat4 lightSpaceMatrix;
-} sceneData;
-
-// pbrdeferred.frag 의 MaterialUBO, C++ MaterialData(80 byte)와 같은 배치
-struct MaterialUBO {
-    vec4 emissiveFactor;
-    vec4 baseColorFactor;
-    float roughnessFactor;
-    float transparencyFactor;
-    float discardAlpha;
-    float metallicFactor;
-    int baseColorTextureIndex;
-    int emissiveTextureIndex;
-    int normalTextureIndex;
-    int opacityTextureIndex;
-    int metallicRoughnessTextureIndex;
-    int occlusionTextureIndex;
-    int workflow;
-    int alphaMode;                     // MATERIAL_ALPHA_MODE_* (materialCommon.glsl)
-    vec4 clothFactor; // 쓰지 않음 (C++ 배치를 맞추려고 둔다)
-};
-
-layout(set = 2, binding = 0) restrict readonly buffer MaterialBuffer {
-    MaterialUBO materials[];
-} materialBuffer;
-
-layout(set = 2, binding = 1) uniform sampler2D materialTextures[MAX_TEXTURE_COUNT];
-
-// cloth.vert 와 블록 선언이 같아야 한다.
-layout(push_constant) uniform ClothDrawConstants {
-    uint gridX;
-    uint gridY;
-    uint materialIndex;
-} drawConstants;
+#define USE_SCENE_DATA
+#define MATERIAL_SET 2
+#define USE_MATERIAL
+#define USE_CLOTH_DRAW_CONSTANTS
+#define USE_GBUFFER_OUTPUT
+#include "resource.glsl"
+#include "pbr.glsl"
 
 layout(location = 0) in vec3 fragPos;
 layout(location = 1) in vec3 fragNormal;   // cloth.vert 가 격자 이웃으로 만든 정점 법선 (보간됨)
 layout(location = 2) in vec2 fragTexCoord; // 격자 UV
 layout(location = 3) in vec3 fragTangent;  // u 방향
-
-layout(location = 0) out vec4 gAlbedo;   // RGB: albedo,          A: metallic
-layout(location = 1) out vec4 gNormal;   // RGB: world normal,    A: roughness
-layout(location = 2) out vec4 gPosition; // RGB: world position,  A: depth
-layout(location = 3) out vec4 gMaterial; // RGB: emissive,        A: AO
-
-vec3 encodeNormal(vec3 normal) {
-    return normal * 0.5 + 0.5;
-}
 
 bool hasTexture(int index) {
     return index > DUMMY_TEXTURE_INDEX;
@@ -132,11 +85,10 @@ void main() {
         emissive *= sampleMaterialTexture(material.emissiveTextureIndex).rgb;
     }
 
-    // pbrdeferred.frag 와 같은 하한 (GGX 하이라이트가 한 점으로 모여 깜빡이는 것 방지)
-    roughness = clamp(roughness, 0.045, 1.0);
+    roughness = clamp(roughness, MIN_ROUGHNESS, 1.0);
 
     gAlbedo = vec4(baseColor, metallic);
-    gNormal = vec4(encodeNormal(N), roughness);
+    gNormal = vec4(EncodeNormal(N), roughness);
     gPosition = vec4(fragPos, packShadingModel(SHADING_MODEL_STANDARD, 0.0, 0.0)); // = 0.0
     gMaterial = vec4(emissive, ao);
 }

@@ -1,17 +1,9 @@
 #version 450
 #extension GL_ARB_shader_draw_parameters : enable
+#extension GL_GOOGLE_include_directive : require
 
-layout(std140, set = 0, binding = 0) uniform SceneDataUBO {
-    mat4 projection;
-    mat4 view;
-    vec3 cameraPos;
-    float padding1;
-    vec3 directionalLightDir;
-    float padding2;
-    vec3 directionalLightColor;
-    float padding3;
-    mat4 lightSpaceMatrix;
-} sceneData;
+#define USE_SCENE_DATA
+#include "resource.glsl"
 
 layout(location = 0) out vec3 outLocalPos;
 

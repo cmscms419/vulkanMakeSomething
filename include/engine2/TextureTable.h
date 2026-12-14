@@ -20,7 +20,7 @@ namespace vkengine
     //   1번부터  add() 로 넣은 실제 텍스처.
     //
     // 인덱스 상수는 include/common/macros.h 의 DUMMY_TEXTURE_INDEX /
-    // MAX_TEXTURE_COUNT 이고, 셰이더 쪽 같은 값은 shader/materialCommon.glsl 에 있다.
+    // MAX_TEXTURE_COUNT 이고, 셰이더 쪽 같은 값은 shader/struct.glsl 에 있다.
     //
     // 내부 vector 를 밖으로 내주지 않는다. 인덱스를 발급하는 책임이 테이블에만
     // 있어야 번호가 겹치지 않기 때문이다.

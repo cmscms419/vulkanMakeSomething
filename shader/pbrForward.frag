@@ -2,7 +2,7 @@
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_GOOGLE_include_directive : require
 
-#include "materialCommon.glsl"
+#include "struct.glsl"
 
 layout(location = 0) in vec3 fragPos;
 layout(location = 1) in vec3 fragNormal;
@@ -37,24 +37,6 @@ layout(set = 0, binding = 1) uniform OptionsUBO {
     int animationOn;
 } options;
 
-// Material structure matching MaterialUBO in C++
-struct MaterialUBO {
-    vec4 emissiveFactor;
-    vec4 baseColorFactor;
-    float roughnessFactor;
-    float transparencyFactor;
-    float discardAlpha;
-    float metallicFactor;
-    int baseColorTextureIndex;
-    int emissiveTextureIndex;
-    int normalTextureIndex;
-    int opacityTextureIndex;
-    int metallicRoughnessTextureIndex;
-    int occlusionTextureIndex;
-    int workflow;      // 이하 C++ MaterialData(96 byte)와 배열 stride 를 맞추려고 둔다
-    int padding0;
-    vec4 clothFactor;
-};
 
 // Bindless material storage buffer
 layout(set = 1, binding = 0) restrict readonly buffer MaterialBuffer {
@@ -75,7 +57,6 @@ layout(set = 3, binding = 0) uniform sampler2DShadow shadowMap;
 
 layout(location = 0) out vec4 outColor;
 
-const float PI = 3.14159265359;
 const float MAX_REFLECTION_LOD = 4.0;
 
 float calculateShadow(vec4 fragPosLightSpace)

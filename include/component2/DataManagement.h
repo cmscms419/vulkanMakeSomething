@@ -202,7 +202,7 @@ namespace vkengine
         PipelineHandle finalizePipeline;
         cBool pipelinesCreated = false;
 
-        // clothCommon.glsl 의 set 0 바인딩 순서와 같아야 한다.
+        // resource.glsl 의 USE_CLOTH_SIMULATION set 0 바인딩 순서와 같아야 한다.
         BaseBuffer2 paramsBuffer;           // binding 0 — simulationParams (UBO)
         BaseBuffer2 vertexBuffer;           // binding 1 — vertices[]
         BaseBuffer2 springBuffer;           // binding 2 — springs[]
@@ -215,7 +215,7 @@ namespace vkengine
         // 격자는 모양이 바뀌지 않으므로 한 번 올리고 그대로 둔다.
         BaseBuffer2 indexBuffer;
 
-        // 세 셰이더가 clothCommon.glsl 하나를 공유하므로 set 0 의 구성이 완전히 같다.
+        // 세 셰이더가 resource.glsl 의 USE_CLOTH_SIMULATION 을 공유하므로 set 0 의 구성이 완전히 같다.
         // 그래서 디스크립터 세트는 하나만 만들어 세 파이프라인에 그대로 쓴다.
         DescriptorSetHandle descriptorSet;
 

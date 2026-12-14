@@ -4,7 +4,7 @@
 #include "common.h"
 
 // 머티리얼이 어떤 PBR 워크플로로 저작되었는지.
-// shader/materialCommon.glsl 의 MATERIAL_WORKFLOW_* define 과 값이 반드시 일치해야 한다.
+// shader/struct.glsl 의 MATERIAL_WORKFLOW_* define 과 값이 반드시 일치해야 한다.
 enum class MaterialWorkflow : cInt
 {
     MetallicRoughness = 0,  // glTF: metallicRoughnessTextureIndex = (G: roughness, B: metallic)
@@ -13,7 +13,7 @@ enum class MaterialWorkflow : cInt
 };
 
 // 알파 처리 방식 (glTF alphaMode).
-// shader/materialCommon.glsl 의 MATERIAL_ALPHA_MODE_* define 과 값이 반드시 일치해야 한다.
+// shader/struct.glsl 의 MATERIAL_ALPHA_MODE_* define 과 값이 반드시 일치해야 한다.
 enum class MaterialAlphaMode : cInt
 {
     Opaque = 0, // 알파 무시

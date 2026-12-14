@@ -5,8 +5,10 @@
 // Deferred 조명 (deferred 2단계). G-Buffer 를 읽어 UE4 BRDF 로 조명한다.
 // G-Buffer 는 pbrdeferred.frag / physicsInstance.frag / cloth.frag 가 채운다.
 
-#include "deferredShadingCommon.glsl" // SceneDataUBO, OptionsUBO, DecodeNormal, G-Buffer 배치
-#include "brdf.glsl"                  // DefaultLitBxDF, ApproximateSpecularIBL
+#define USE_SCENE_DATA
+#define USE_RENDER_OPTIONS
+#include "resource.glsl"
+#include "pbr.glsl"
 
 layout (local_size_x = 16, local_size_y = 16) in;
 
@@ -48,17 +50,6 @@ const vec2 POISSON_DISK[16] = vec2[](
     vec2( 0.14383161, -0.14100790)
 );
 const float SHADOW_FILTER_RADIUS = 2.0; // 텍셀 단위. 클수록 그림자 경계가 부드럽다
-
-// 라이트 클립 공간 [-1, 1] -> 그림자 맵 UV [0, 1] (z 는 그대로)
-const mat4 SHADOW_SCALE_BIAS = mat4(
-    0.5, 0.0, 0.0, 0.0,
-    0.0, 0.5, 0.0, 0.0,
-    0.0, 0.0, 1.0, 0.0,
-    0.5, 0.5, 0.0, 1.0
-);
-
-// UE: SpecularColor = lerp(0.08 * Specular, BaseColor, Metallic), Specular 기본값 0.5 -> 0.04
-const vec3 DIELECTRIC_SPECULAR = vec3(0.04);
 
 // ---- 그림자 -----------------------------------------------------------------
 // 1 = 빛을 받음, 0 = 그림자
@@ -121,7 +112,7 @@ void main()
 
     // ---- 재질 (UE 의 DiffuseColor / SpecularColor) ---------------------------
     vec3 DiffuseColor = BaseColor - BaseColor * Metallic;
-    vec3 SpecularColor = mix(DIELECTRIC_SPECULAR, BaseColor, Metallic);
+    vec3 SpecularColor = mix(vec3(DIELECTRIC_F0), BaseColor, Metallic);
 
     vec3 V = normalize(sceneData.cameraPos - WorldPosition);
     vec3 L = normalize(sceneData.directionalLightDir);

@@ -6,7 +6,7 @@
 #define UNIQUE_VERTEXTYPE 1
 
 // TextureTable (바인들리스 텍스처 테이블) 상수
-// shader/materialCommon.glsl 에 한 벌 더 두었다. 한쪽만 고치면 안 된다.
+// shader/struct.glsl 에 한 벌 더 두었다. 한쪽만 고치면 안 된다.
 // 바인들리스 배열의 크기. 셰이더의 materialTextures[] 선언과 같아야 한다.
 #define MAX_TEXTURE_COUNT 512
 

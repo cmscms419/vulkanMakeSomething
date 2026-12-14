@@ -160,7 +160,7 @@ namespace vkengine
 
     void ClothDataManagement::createDescriptorSet()
     {
-        // 순서 = clothCommon.glsl 의 binding 번호.
+        // 순서 = resource.glsl 의 USE_CLOTH_SIMULATION binding 번호.
         // DescriptorSetHandle::create() 가 벡터의 인덱스를 binding 번호로 쓴다.
         this->descriptorSet.create(this->ctx, {std::ref<ShaderResource>(this->paramsBuffer),
                                                std::ref<ShaderResource>(this->vertexBuffer),

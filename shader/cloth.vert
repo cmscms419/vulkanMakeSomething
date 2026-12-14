@@ -1,4 +1,5 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 
 // 천 정점 셰이더.
 //
@@ -12,37 +13,13 @@
 //
 // 모델 행렬이 없다. 시뮬레이션이 처음부터 월드 좌표로 풀기 때문이다.
 
-layout(std140, set = 0, binding = 0) uniform SceneDataUBO {
-    mat4 projection;
-    mat4 view;
-    vec3 cameraPos;
-    float padding1;
-    vec3 directionalLightDir;
-    float padding2;
-    vec3 directionalLightColor;
-    float padding3;
-    mat4 lightSpaceMatrix;
-} sceneData;
-
-// ClothVertex(64 byte) 를 vec4 4개로 본다. 위치만 쓴다.
-struct ClothVertexData {
-    vec4 positionMass;       // xyz = position, w = mass
-    vec4 prevPositionPinned;
-    vec4 nextPosition;
-    vec4 velocity;
-};
+#define USE_SCENE_DATA
+#define USE_CLOTH_DRAW_CONSTANTS
+#include "resource.glsl"
 
 layout(std430, set = 1, binding = 0) readonly buffer ClothVertexBuffer {
-    ClothVertexData vertices[];
+    clothVertex vertices[];
 } clothVertices;
-
-// Renderer::makeClothPass 가 넣는다. 정점 번호 = y * gridX + x (ClothSimulation::getVertexIndex)
-// cloth.frag 와 블록 선언이 같아야 한다 (materialIndex 는 frag 가 쓴다).
-layout(push_constant) uniform ClothDrawConstants {
-    uint gridX;
-    uint gridY;
-    uint materialIndex;
-} drawConstants;
 
 layout(location = 0) in vec3 inPosition;
 
@@ -52,7 +29,7 @@ layout(location = 2) out vec2 fragTexCoord; // 격자 좌표에서 만든 UV: (0
 layout(location = 3) out vec3 fragTangent;  // UV 의 u 가 늘어나는 방향 (노멀맵용)
 
 vec3 loadPosition(uint x, uint y) {
-    return clothVertices.vertices[y * drawConstants.gridX + x].positionMass.xyz;
+    return clothVertices.vertices[y * drawConstants.gridX + x].position;
 }
 
 void main() {
