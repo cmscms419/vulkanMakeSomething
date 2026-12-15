@@ -21,6 +21,9 @@
     <ClCompile Include="..\..\app\component2\VulkanEngineWin2.cpp">
       <Filter>component2</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\app\component2\Application2D.cpp">
+      <Filter>component2</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\app\component2\Renderer.cpp">
       <Filter>component2</Filter>
     </ClCompile>
@@ -63,6 +66,9 @@
       <Filter>component2</Filter>
     </ClInclude>
     <ClInclude Include="..\..\include\component2\VulkanEngineWin2.h">
+      <Filter>component2</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\include\component2\Application2D.h">
       <Filter>component2</Filter>
     </ClInclude>
     <ClInclude Include="..\..\include\component2\Renderer.h">
