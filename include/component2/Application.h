@@ -23,7 +23,7 @@ namespace vkengine {
         ~Application();
 
         // 메인 루프. 창이 닫힐 때까지 프레임을 돌린다.
-        void update();
+        void run();
 
     protected:
         // ---- 컨텐츠 hook ------------------------------------------------
