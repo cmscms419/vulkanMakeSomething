@@ -10,6 +10,9 @@ namespace vkengine
     public:
         explicit SudokuApp(cString rootPath);
         ~SudokuApp();
+
+    protected:
+        void onDraw() override;
     };
 }
 

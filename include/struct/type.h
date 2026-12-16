@@ -187,6 +187,17 @@ struct LineVertex {
     cVec3 color;
 };
 
+struct Sprite {
+    cVec2 pos;
+    cVec2 size;
+    cVec4 color{1.0f};
+    cVec2 uvMin{0.0f};
+    cVec2 uvMax{1.0f};
+    cUint32_t textureIndex = 0;
+    cUint32_t pad[3]{};
+};
+static_assert(sizeof(Sprite) == 64, "Sprite must match std430 layout in sprite.vert");
+
 // 천 정점(ClothVertex, include/component2/ClothSimulation.h) 을 정점 버퍼로
 // 바인딩할 때 필요한 값. engine2 는 component2 헤더를 보지 않으므로 여기 둔다.
 // 구조체가 실제로 64 byte 인지는 ClothSimulation.h 의 static_assert 가 못박는다.

@@ -4,6 +4,8 @@
 #include "common.h"
 
 #include "VulkanEngineWin2.h"
+#include "ShaderManager.h"
+#include "Renderer2D.h"
 
 namespace vkengine
 {
@@ -20,6 +22,10 @@ namespace vkengine
         virtual void onDraw();
 
         cFloat maxDeltaTime = 0.033f;
+        cVec2 virtualSize{1280.0f, 720.0f};   // 배치 기준 해상도, 왼쪽 위 원점
+
+        ShaderManager shaderManager;
+        Renderer2D renderer2D;
 
     private:
         cString RootPath{};

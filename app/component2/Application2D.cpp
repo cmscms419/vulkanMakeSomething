@@ -1,12 +1,22 @@
 #include "Application2D.h"
 
 #include "log.h"
+#include "data.h"
 
 #include <chrono>
 
 namespace vkengine
 {
-    Application2D::Application2D(cString rootPath) : VulkanEngineWin2(true), RootPath(rootPath)
+    Application2D::Application2D(cString rootPath)
+        : VulkanEngineWin2(true),
+          shaderManager{*this->cxt,
+                        rootPath + SHADER_PATH,
+                        {
+                            {"sprite", {"vertsprite.spv", "fragsprite.spv"}},
+                        }},
+          renderer2D{*this->cxt, shaderManager, this->swapChain->getSwapChainImageFormat(),
+                     rootPath + RESOURCE_PATH, MAX_FRAMES_IN_FLIGHT},
+          RootPath(rootPath)
     {
         glfwSetWindowTitle(this->window->getGLFWwindow(), "Application2D");
         this->commandBuffers = this->cxt->createGraphicsCommandBufferHandles(MAX_FRAMES_IN_FLIGHT);
@@ -31,6 +41,7 @@ namespace vkengine
             deltaTime = std::min(deltaTime, this->maxDeltaTime);
 
             this->onUpdate(deltaTime);
+            this->renderer2D.prepare();
             this->onDraw();
 
             cUint32_t imageIndex = 0;
@@ -110,6 +121,10 @@ namespace vkengine
         renderingInfo.pColorAttachments = &colorAttachment;
 
         vkCmdBeginRendering(cmd, &renderingInfo);
+
+        // rendering 
+        this->renderer2D.record(cmd, this->currentFrame, this->extent, this->virtualSize);
+        
         vkCmdEndRendering(cmd);
 
         this->swapChain->transitionTo(cmd, imageIndex);
