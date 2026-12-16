@@ -6,6 +6,7 @@
 #include "VulkanEngineWin2.h"
 #include "ShaderManager.h"
 #include "Renderer2D.h"
+#include "BitmapFont.h"
 
 namespace vkengine
 {
@@ -26,6 +27,8 @@ namespace vkengine
 
         ShaderManager shaderManager;
         Renderer2D renderer2D;
+        BitmapFont titleFont;   // 96px
+        BitmapFont uiFont;      // 32px
 
     private:
         cString RootPath{};

@@ -1,4 +1,5 @@
 {
     "C_Cpp.errorSquiggles": "disabled",
-    "cmake.sourceDirectory": "C:/cmscms419/vulkanMakeSomething/Project/common"
+    "cmake.sourceDirectory": "C:/cmscms419/vulkanMakeSomething/Project/common",
+    "glsllint.glslangValidatorArgs": ["--target-env", "vulkan1.3"]
 }

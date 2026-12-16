@@ -14,6 +14,7 @@
     <ClCompile Include="..\..\app\component2\Application.cpp" />
     <ClCompile Include="..\..\app\component2\Application2D.cpp" />
     <ClCompile Include="..\..\app\component2\Renderer2D.cpp" />
+    <ClCompile Include="..\..\app\component2\BitmapFont.cpp" />
     <ClCompile Include="..\..\app\component2\PhysicsSimulator.cpp" />
     <ClCompile Include="..\..\app\component2\ClothSimulation.cpp" />
     <ClCompile Include="..\..\app\component2\DataManagement.cpp" />
@@ -34,6 +35,7 @@
     <ClInclude Include="..\..\include\component2\Application.h" />
     <ClInclude Include="..\..\include\component2\Application2D.h" />
     <ClInclude Include="..\..\include\component2\Renderer2D.h" />
+    <ClInclude Include="..\..\include\component2\BitmapFont.h" />
     <ClInclude Include="..\..\include\component2\PhysicsSimulator.h" />
     <ClInclude Include="..\..\include\component2\ClothSimulation.h" />
     <ClInclude Include="..\..\include\component2\Raycast.h" />

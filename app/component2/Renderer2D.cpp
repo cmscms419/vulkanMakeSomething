@@ -2,6 +2,7 @@
 
 #include "log.h"
 #include "data.h"
+#include "BitmapFont.h"
 
 #include <algorithm>
 
@@ -44,9 +45,17 @@ namespace vkengine
             this->spriteBuffers.emplace_back(ctx);
             this->spriteBuffers[i].createDynamicStorageBuffer(sizeof(Sprite) * maxSprites);
             this->spriteSets[i].create(ctx, 
-                {std::ref(this->spriteBuffers[i]), std::ref(this->textureTable)}
-            );
+            {
+                std::ref(this->spriteBuffers[i]), 
+                std::ref(this->textureTable)
+            });
         }
+
+        // 0번은 dummy 라 단색에 쓸 수 없다. drawQuad 용 1x1 텍스처를 따로 둔다.
+        cUChar pixel[4] = {255, 255, 255, 255};
+        auto defaultTexture = std::make_unique<Image2D>(ctx);
+        defaultTexture->createTextureFromPixelData(pixel, 1, 1, 4, false);
+        this->defaultTextureIndex = this->addTexture(std::move(defaultTexture));
     }
 
     Renderer2D::~Renderer2D()
@@ -84,6 +93,64 @@ namespace vkengine
         sprite.uvMax = uvMax;
         sprite.textureIndex = textureIndex;
         this->drawSprite(sprite);
+    }
+
+    void Renderer2D::drawQuad(cVec2 pos, cVec2 size, cVec4 color)
+    {
+        this->drawSprite(this->defaultTextureIndex, pos, size, cVec2(0.0f), cVec2(1.0f), color);
+    }
+ 
+    void Renderer2D::drawText(const BitmapFont &font, const cString &text, cVec2 pos, cFloat pixelSize, cVec4 color)
+    {
+        const cFloat scale = pixelSize / font.getBakePixelSize();
+        const cFloat baseline = pos.y + font.getAscent(pixelSize);
+        const Glyph *space = font.getGlyph(' ');
+        cFloat penX = pos.x;
+
+        for (unsigned char c : text)
+        {
+            if ((c & 0xC0) == 0x80)
+            {
+                continue;   // UTF-8 이어지는 바이트: 앞 글자에 포함
+            }
+
+            const Glyph *glyph = font.getGlyph(c);
+            if (!glyph)
+            {
+                if (!this->isUnknownGlyphLogged)
+                {
+                    Log::printToLogger("Renderer2D::drawText: glyph out of font range in \"%s\", drawn as space", text.c_str());
+                    this->isUnknownGlyphLogged = true;
+                }
+                penX += space ? space->advance * scale : 0.0f;
+                continue;
+            }
+
+            if (glyph->size.x > 0.0f && glyph->size.y > 0.0f)
+            {
+                this->drawSprite(font.getTextureIndex(),
+                                 cVec2(penX, baseline) + glyph->offset * scale,
+                                 glyph->size * scale,
+                                 glyph->uvMin, glyph->uvMax, color);
+            }
+            penX += glyph->advance * scale;
+        }
+    }
+
+    cUint32_t Renderer2D::addTexture(std::unique_ptr<Image2D> texture)
+    {
+        const cUint32_t index = this->textureTable.add(std::move(texture));
+
+        for (DescriptorSetHandle &set : this->spriteSets)
+        {
+            VkWriteDescriptorSet write{};
+            this->textureTable.updateWrite(write);
+            write.dstSet = set.get();
+            write.dstBinding = 1;
+            vkUpdateDescriptorSets(this->ctx.getDevice()->logicaldevice, 1, &write, 0, nullptr);
+        }
+
+        return index;
     }
 
     void Renderer2D::record(VkCommandBuffer cmd, cUint32_t frameIndex, VkExtent2D extent, cVec2 virtualSize)

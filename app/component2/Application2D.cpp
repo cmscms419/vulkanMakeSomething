@@ -18,6 +18,10 @@ namespace vkengine
                      rootPath + RESOURCE_PATH, MAX_FRAMES_IN_FLIGHT},
           RootPath(rootPath)
     {
+        const cString fontPath = rootPath + RESOURCE_PATH + "Roboto-Medium.ttf";
+        this->titleFont.load(*this->cxt, this->renderer2D, fontPath, 96.0f);
+        this->uiFont.load(*this->cxt, this->renderer2D, fontPath, 32.0f);
+
         glfwSetWindowTitle(this->window->getGLFWwindow(), "Application2D");
         this->commandBuffers = this->cxt->createGraphicsCommandBufferHandles(MAX_FRAMES_IN_FLIGHT);
     }

@@ -388,7 +388,10 @@
         "Build: basicEngine2 (Debug)",
         "Build: component2 (Debug)"
       ],
-      "group": "build",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
       "problemMatcher": "$msCompile",
       "presentation": {
         "reveal": "always",

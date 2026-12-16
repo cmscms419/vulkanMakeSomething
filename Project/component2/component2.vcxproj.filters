@@ -27,6 +27,9 @@
     <ClCompile Include="..\..\app\component2\Renderer2D.cpp">
       <Filter>component2</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\app\component2\BitmapFont.cpp">
+      <Filter>component2</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\app\component2\Renderer.cpp">
       <Filter>component2</Filter>
     </ClCompile>
@@ -75,6 +78,9 @@
       <Filter>component2</Filter>
     </ClInclude>
     <ClInclude Include="..\..\include\component2\Renderer2D.h">
+      <Filter>component2</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\include\component2\BitmapFont.h">
       <Filter>component2</Filter>
     </ClInclude>
     <ClInclude Include="..\..\include\component2\Renderer.h">
