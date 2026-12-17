@@ -37,7 +37,8 @@ namespace vkengine
         VkImageAspectFlags aspectMask,
         cUint32_t mipLevels,
         cUint32_t arrayLayers,
-        VkImageCreateFlagBits flags)
+        VkImageCreateFlagBits flags,
+        VkComponentMapping components)
     {
         this->cleanup();
 
@@ -64,7 +65,7 @@ namespace vkengine
 
         this->imageView = vkengine::helper::resource::createImageView(
             ctx.getDevice()->logicaldevice,
-            this->image, format, aspectMask, mipLevels, arrayLayers);
+            this->image, format, aspectMask, mipLevels, arrayLayers, components);
 
         this->descriptorCount = 1;
         this->update();
@@ -435,9 +436,20 @@ namespace vkengine
         }
 
         VkFormat imageFormat{};
+        VkComponentMapping components{};
 
         switch (channels)
         {
+        case 1:
+            // 1채널은 coverage/mask 용: 샘플링 결과를 (1, 1, 1, r) 로 돌려 RGBA 텍스처와 같은 셰이더로 쓴다.
+            // use to font
+            if (sRGB)
+            {
+                Log::exitToLogger("1채널 텍스처는 sRGB 를 지원하지 않습니다.");
+            }
+            imageFormat = VK_FORMAT_R8_UNORM;
+            components = {VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_R};
+            break;
         case 4:
             imageFormat = sRGB ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
             break;
@@ -455,7 +467,7 @@ namespace vkengine
             width, height, imageFormat,
             VK_SAMPLE_COUNT_1_BIT,
             VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-            VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, (VkImageCreateFlagBits)0);
+            VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, (VkImageCreateFlagBits)0, components);
 
         VkCommandBuffer cmb = this->barrierHelper.beginSingleTimeCommands2(
             ctx.getDevice()->logicaldevice,

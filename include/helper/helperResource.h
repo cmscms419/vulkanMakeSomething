@@ -72,7 +72,8 @@ namespace vkengine
                 VkFormat format,
                 VkImageAspectFlags aspectFlags,
                 cUint32_t mipLevels,
-                cSize imageCount = 1);
+                cSize imageCount = 1,
+                VkComponentMapping components = {});
 
             VkImageView createArrayImageView(
                 VkDevice device,

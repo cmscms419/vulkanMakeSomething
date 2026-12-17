@@ -19,8 +19,10 @@ namespace vkengine
           RootPath(rootPath)
     {
         const cString fontPath = rootPath + RESOURCE_PATH + "Roboto-Medium.ttf";
-        this->titleFont.load(*this->cxt, this->renderer2D, fontPath, 96.0f);
-        this->uiFont.load(*this->cxt, this->renderer2D, fontPath, 32.0f);
+        // 가상 해상도 → 화면 배율만큼 크게 구워서 화면에서 1:1 로 찍히게 한다 (1280 → 1920 이면 1.5배).
+        const cFloat screenScale = static_cast<cFloat>(this->extent.width) / this->virtualSize.x;
+        this->titleFont.load(*this->cxt, this->renderer2D, fontPath, 96.0f * screenScale);
+        this->uiFont.load(*this->cxt, this->renderer2D, fontPath, 32.0f * screenScale);
 
         glfwSetWindowTitle(this->window->getGLFWwindow(), "Application2D");
         this->commandBuffers = this->cxt->createGraphicsCommandBufferHandles(MAX_FRAMES_IN_FLIGHT);

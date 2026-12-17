@@ -59,18 +59,8 @@ namespace vkengine
             }
         }
 
-        // 1채널 coverage → RGBA(흰색 + 알파). sprite.frag 가 color 를 곱하므로 글자색은 그릴 때 정한다.
-        std::vector<cUChar> rgba(coverage.size() * 4);
-        for (size_t i = 0; i < coverage.size(); i++)
-        {
-            rgba[i * 4 + 0] = 255;
-            rgba[i * 4 + 1] = 255;
-            rgba[i * 4 + 2] = 255;
-            rgba[i * 4 + 3] = coverage[i];
-        }
-
         auto atlas = std::make_unique<Image2D>(ctx);
-        atlas->createTextureFromPixelData(rgba.data(), atlasSize, atlasSize, 4, false);
+        atlas->createTextureFromPixelData(coverage.data(), atlasSize, atlasSize, 1, false);
         this->textureIndex = renderer2D.addTexture(std::move(atlas));
 
         const cFloat inverseSize = 1.0f / static_cast<cFloat>(atlasSize);
