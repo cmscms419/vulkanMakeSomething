@@ -15,8 +15,8 @@ namespace vkengine
     std::vector<VkImageView> &SwapChain::getSwapChainImageViews() { return this->ImageViews; }
     cUint32_t SwapChain::getSwapChainImageCount() const { return static_cast<cUint32_t>(this->Images.size()); }
 
-    SwapChain::SwapChain(Context &ctx, VkSurfaceKHR surface, VkExtent2D &windowSize, bool vsync)
-        : ctx(ctx), surface(surface), windowSize(windowSize)
+    SwapChain::SwapChain(Context &ctx, VkSurfaceKHR surface, VkExtent2D &windowSize, bool vsync, bool useFifo)
+        : ctx(ctx), surface(surface), windowSize(windowSize), useFifo(useFifo)
     {
         swapChain = VK_NULL_HANDLE;
         ImageFormat = VK_FORMAT_UNDEFINED;
@@ -380,6 +380,12 @@ namespace vkengine
     {
         // 기본 프레젠테이션 모드는 FIFO 모드로 설정
         VkPresentModeKHR targetPresentMode = VK_PRESENT_MODE_FIFO_KHR;
+
+        // FIFO는 모든 기기가 지원하므로 확인 없이 고른다
+        if (this->useFifo)
+        {
+            return targetPresentMode;
+        }
 
         // vsync이 활성화된 경우 VK_PRESENT_MODE_MAILBOX_KHR 모드를 우선적으로 선택
         if (vsync)

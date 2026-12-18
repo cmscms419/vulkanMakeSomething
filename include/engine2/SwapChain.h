@@ -9,7 +9,7 @@ namespace vkengine {
 
     class SwapChain {
     public:
-        SwapChain(Context& ctx, VkSurfaceKHR surface, VkExtent2D& windowSize, bool vsync = false);
+        SwapChain(Context& ctx, VkSurfaceKHR surface, VkExtent2D& windowSize, bool vsync = false, bool useFifo = false);
         ~SwapChain();
 
         void initSurface(VkSurfaceKHR surface, cBool vsync);
@@ -46,6 +46,7 @@ namespace vkengine {
         VkFormat ImageFormat;
         VkColorSpaceKHR colorSpace;
         VkPresentModeKHR selectPresentMode;
+        cBool useFifo;   // swapchain use MAILBOX or FIFO
         cUint32_t imageCount;
         VkSurfaceCapabilitiesKHR capabilities;
 
