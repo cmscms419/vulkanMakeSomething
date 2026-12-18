@@ -12,7 +12,7 @@ namespace vkengine
         app->framebufferResized = true;
     }
     
-    VulkanEngineWin2::VulkanEngineWin2(cBool useSwapchain)
+    VulkanEngineWin2::VulkanEngineWin2(cBool useSwapchain, cBool useFifo)
     {
         _isInitialized = false;
         stop_rendering = false;
@@ -32,7 +32,7 @@ namespace vkengine
         this->extent.width = static_cast<cUint32_t>(windowWidth);
         this->extent.height = static_cast<cUint32_t>(windowHeight);
         this->cxt = std::make_shared<Context>(this->window->getRequiredExtensions(), true);
-        this->swapChain = std::make_shared<SwapChain>(*this->cxt, window->createVulkanSurface(this->cxt->getInstance()), extent, true);
+        this->swapChain = std::make_shared<SwapChain>(*this->cxt, window->createVulkanSurface(this->cxt->getInstance()), extent, true, useFifo);
 
         helper::resource::createSynchronization(
             this->cxt->getDevice()->logicaldevice,

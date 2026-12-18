@@ -23,7 +23,7 @@ namespace vkengine {
     class VulkanEngineWin2
     {
     public:
-        VulkanEngineWin2(cBool useSwapchain);
+        VulkanEngineWin2(cBool useSwapchain, cBool useFifo = false);
         ~VulkanEngineWin2();
         void init();
         void cleanup();
